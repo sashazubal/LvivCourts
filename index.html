@@ -1,0 +1,172 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Розподіл по кортах</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: brisk, sporty, readable courtside on a phone
+   IDEA: the club's court board — green courts with white lines, names on each half
+   PICTURE: the courts of the current round, drawn as badminton courts with a net
+   COLOUR and TYPE: court green dominant, white lines, shuttle-yellow accent; Barlow Condensed + Inter
+   LAYOUT: one column — courts first, big button, then players list and stats */
+:root{color-scheme:light dark;
+--bg:light-dark(#f4f6f2,#0f1712);--ink:light-dark(#14201a,#e8efe9);--mute:light-dark(#5b6b62,#97a89d);
+--card:light-dark(#fff,#16211a);--line:light-dark(#dce3dd,#26342b);
+--court:#1f7a4a;--court2:#18653d;--acc:#f2d230;--accInk:#1b1a05}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
+.wrap{max-width:980px;margin:0 auto;padding:20px max(4vw,14px) 48px}
+h1{font:700 36px/1.05 "Barlow Condensed",sans-serif;margin:0}
+h2{font:700 24px/1.1 "Barlow Condensed",sans-serif;margin:0 0 10px}
+.top{display:flex;justify-content:space-between;align-items:end;gap:12px;flex-wrap:wrap;margin-bottom:14px}
+.rnd{color:var(--mute);font-weight:500}
+.courts{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,280px),1fr));gap:14px}
+.court{background:var(--court);border-radius:10px;padding:10px;color:#fff;box-shadow:0 6px 18px rgba(0,0,0,.15)}
+.court .lbl{font:700 18px "Barlow Condensed",sans-serif;margin:0 4px 6px;opacity:.9}
+.field{border:2px solid rgba(255,255,255,.85);display:grid;grid-template-rows:1fr 6px 1fr;min-height:180px;background:var(--court2)}
+.half{display:grid;grid-template-columns:1fr 1fr;border-inline:0}
+.half div{display:flex;align-items:center;justify-content:center;text-align:center;padding:8px;font-weight:600;font-size:17px;overflow-wrap:anywhere}
+.half div:first-child{border-right:2px solid rgba(255,255,255,.6)}
+.net{background:repeating-linear-gradient(90deg,#fff 0 4px,transparent 4px 8px);opacity:.9}
+.empty{border:2px dashed var(--line);border-radius:10px;padding:28px;text-align:center;color:var(--mute)}
+.rest{margin-top:14px;display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.chip{background:var(--card);border:1px solid var(--line);border-radius:999px;padding:5px 12px;font-size:15px}
+.chip.must{border-color:var(--acc);box-shadow:inset 0 0 0 1px var(--acc)}
+.bar{display:flex;gap:10px;flex-wrap:wrap;margin:18px 0 26px}
+button{font:600 16px Inter,sans-serif;min-height:44px;padding:0 18px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer}
+button.go{background:var(--acc);color:var(--accInk);border-color:transparent;font-size:18px;flex:1 1 240px}
+button:focus-visible,textarea:focus-visible,input:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+button:disabled{opacity:.45;cursor:default}
+.grid2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:18px}
+.box{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px}
+textarea{width:100%;min-height:260px;font:16px/1.5 Inter,sans-serif;padding:10px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--ink);resize:vertical}
+.row{display:flex;gap:10px;align-items:center;margin-top:10px;flex-wrap:wrap}
+input[type=number]{width:80px;font:16px Inter;min-height:44px;padding:0 10px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--ink)}
+.hint{color:var(--mute);font-size:14px;margin:6px 0 0}
+table{width:100%;border-collapse:collapse;font-size:15px}
+th,td{padding:6px 4px;border-bottom:1px solid var(--line);text-align:left}
+th{color:var(--mute);font-weight:500}
+td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}
+details{margin-top:18px}summary{cursor:pointer;font-weight:600;min-height:44px;display:flex;align-items:center}
+.hist{font-size:14px;color:var(--mute)}.hist p{margin:6px 0}
+.msg{color:#c0392b;font-weight:500;margin:8px 0 0}
+@media(max-width:700px){.grid2{grid-template-columns:minmax(0,1fr)}}
+@media(prefers-reduced-motion:no-preference){.court{animation:pop .35s ease both}@keyframes pop{from{opacity:0;transform:translateY(6px)}}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="top"><h1>Розподіл по кортах</h1><span class="rnd" id="rnd"></span></div>
+  <div id="board"></div>
+  <div class="bar">
+    <button class="go" id="go">Розподілити корти</button>
+    <button id="undo">Скасувати раунд</button>
+  </div>
+  <p class="msg" id="msg" hidden></p>
+  <div class="grid2">
+    <div class="box">
+      <h2>Гравці</h2>
+      <textarea id="names" placeholder="По одному імені в рядку"></textarea>
+      <div class="row"><label for="courtsN">Кортів:</label><input type="number" id="courtsN" min="1" max="12" value="3"><span class="hint" id="cnt"></span></div>
+      <p class="hint">Можна змінювати список між раундами — статистика зберігається за іменем.</p>
+    </div>
+    <div class="box">
+      <h2>Статистика</h2>
+      <table><thead><tr><th>Гравець</th><th class="n">Ігор</th><th class="n">Відпочив</th></tr></thead><tbody id="stats"></tbody></table>
+      <details><summary>Історія раундів</summary><div class="hist" id="hist"></div></details>
+      <div class="row"><button id="reset">Почати нову сесію</button></div>
+    </div>
+  </div>
+</div>
+<script>
+{
+const K='courts-v1';
+let S={names:['Олександр Дідич','Юрій Кузьмин','Olia Dehtiarova','Anri Savinskiy','Наталія Заторська','Ann','markian.d','Ivan','Olena Kossak','Dr. Gro','Oleksandra Zubal','T@ .','Ulyana Hirna','Ігор','Олександр'].join('\n'),courts:3,rounds:[]};
+try{const s=JSON.parse(localStorage.getItem(K));if(s&&Array.isArray(s.rounds))S=s}catch(e){}
+const save=()=>{try{localStorage.setItem(K,JSON.stringify(S))}catch(e){}};
+const $=id=>document.getElementById(id);
+const esc=t=>String(t).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const players=()=>[...new Set(S.names.split('\n').map(s=>s.trim()).filter(Boolean))];
+const shuffle=a=>{a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[a[i],a[j]]=[a[j],a[i]]}return a};
+const key=(a,b)=>a<b?a+'|'+b:b+'|'+a;
+
+function stat(p){
+  let games=0,rests=0,streak=0,counting=true;
+  for(let i=S.rounds.length-1;i>=0;i--){
+    const r=S.rounds[i],played=r.courts.some(c=>c.includes(p)),rested=r.rest.includes(p);
+    if(played)games++;if(rested)rests++;
+    if(counting){if(rested)streak++;else counting=false}
+  }
+  return{games,rests,streak};
+}
+function history(){
+  const part={},opp={};
+  for(const r of S.rounds)for(const c of r.courts){
+    part[key(c[0],c[1])]=(part[key(c[0],c[1])]||0)+1;part[key(c[2],c[3])]=(part[key(c[2],c[3])]||0)+1;
+    for(const a of[c[0],c[1]])for(const b of[c[2],c[3]])opp[key(a,b)]=(opp[key(a,b)]||0)+1;
+  }
+  return{part,opp};
+}
+function allocate(){
+  const ps=players(),courts=Math.min(S.courts,Math.floor(ps.length/4));
+  if(courts<1){showMsg('Потрібно щонайменше 4 гравці.');return}
+  const slots=courts*4;
+  const info=Object.fromEntries(ps.map(p=>[p,stat(p)]));
+  // ті, хто відпочивав, — першими; далі хто менше грав; решта випадково
+  const order=shuffle(ps).sort((a,b)=>(info[b].streak-info[a].streak)||(info[a].games-info[b].games));
+  const play=order.slice(0,slots),rest=order.slice(slots);
+  const mustOut=rest.filter(p=>info[p].streak>0);
+  const {part,opp}=history();
+  const last=S.rounds[S.rounds.length-1];
+  const lastCourt={};if(last)last.courts.forEach((c,i)=>c.forEach(p=>lastCourt[p]=i));
+  let best=null,bestScore=1e9;
+  for(let t=0;t<400;t++){
+    const a=shuffle(play),cs=[];let sc=0;
+    for(let i=0;i<courts;i++){
+      const c=a.slice(i*4,i*4+4);cs.push(c);
+      sc+=4*((part[key(c[0],c[1])]||0)+(part[key(c[2],c[3])]||0));
+      for(const x of[c[0],c[1]])for(const y of[c[2],c[3]])sc+=opp[key(x,y)]||0;
+      for(let m=0;m<4;m++)for(let n=m+1;n<4;n++)if(lastCourt[c[m]]!==undefined&&lastCourt[c[m]]===lastCourt[c[n]])sc+=2;
+    }
+    if(sc<bestScore){bestScore=sc;best=cs;if(sc===0)break}
+  }
+  S.rounds.push({courts:best,rest});save();render();
+  showMsg(mustOut.length?'Увага: забагато тих, хто відпочивав, — не всім вистачило місця.':'');
+}
+function showMsg(t){const m=$('msg');m.textContent=t;m.hidden=!t}
+
+function render(){
+  const ps=players(),r=S.rounds[S.rounds.length-1];
+  $('rnd').textContent=S.rounds.length?'Раунд '+S.rounds.length:'Ще не розподілено';
+  const free=Math.min(S.courts,Math.floor(ps.length/4))*4;
+  $('cnt').textContent=ps.length+' гравців · грають '+free+' · відпочивають '+Math.max(0,ps.length-free);
+  if(!r){$('board').innerHTML='<div class="empty">Введіть гравців і натисніть «Розподілити корти».</div>'}
+  else{
+    const restNext=r.rest;
+    $('board').innerHTML='<div class="courts">'+r.courts.map((c,i)=>`<div class="court"><div class="lbl">Корт ${i+1}</div><div class="field"><div class="half"><div>${esc(c[0])}</div><div>${esc(c[1])}</div></div><div class="net"></div><div class="half"><div>${esc(c[2])}</div><div>${esc(c[3])}</div></div></div></div>`).join('')+'</div>'+
+      (restNext.length?'<div class="rest"><strong>Відпочивають:</strong> '+restNext.map(p=>`<span class="chip must">${esc(p)}</span>`).join('')+'<span class="hint">· грають наступний раунд</span></div>':'');
+  }
+  $('stats').innerHTML=ps.map(p=>{const s=stat(p);return`<tr><td>${esc(p)}</td><td class="n">${s.games}</td><td class="n">${s.rests}</td></tr>`}).join('')||'<tr><td colspan="3" class="hint">Список порожній</td></tr>';
+  $('hist').innerHTML=S.rounds.map((r,i)=>`<p><b>Раунд ${i+1}:</b> ${r.courts.map((c,j)=>`К${j+1}: ${esc(c[0])} + ${esc(c[1])} vs ${esc(c[2])} + ${esc(c[3])}`).join(' · ')}${r.rest.length?' · відпочивали: '+r.rest.map(esc).join(', '):''}</p>`).reverse().join('')||'<p>Поки порожньо</p>';
+  $('undo').disabled=!S.rounds.length;
+}
+
+$('names').value=S.names;$('courtsN').value=S.courts;
+$('names').addEventListener('input',e=>{S.names=e.target.value;save();render()});
+$('courtsN').addEventListener('input',e=>{const v=parseInt(e.target.value,10);if(v>0){S.courts=v;save();render()}});
+$('go').addEventListener('click',allocate);
+$('undo').addEventListener('click',()=>{S.rounds.pop();save();render();showMsg('')});
+let armed=false;
+$('reset').addEventListener('click',e=>{
+  if(!armed){armed=true;e.target.textContent='Точно? Натисніть ще раз';setTimeout(()=>{armed=false;e.target.textContent='Почати нову сесію'},3000);return}
+  armed=false;e.target.textContent='Почати нову сесію';S.rounds=[];save();render();showMsg('');
+});
+render();
+}
+</script>
+</body>
+</html>
