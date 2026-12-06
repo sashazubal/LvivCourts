@@ -89,8 +89,8 @@ details{margin-top:18px}summary{cursor:pointer;font-weight:600;min-height:44px;d
 </div>
 <script>
 {
-const K='courts-v1';
-let S={names:['Олександр Дідич','Юрій Кузьмин','Olia Dehtiarova','Anri Savinskiy','Наталія Заторська','Ann','markian.d','Ivan','Olena Kossak','Dr. Gro','Oleksandra Zubal','T@ .','Ulyana Hirna','Ігор','Олександр'].join('\n'),courts:3,rounds:[]};
+const K='courts-v2';
+let S={names:['Катерина','Olya','Mykhaylo T.','Александр','Ulyana Hirna','Oleksandra Zubal','markian.d','Iryna Urbanska','Владислава','Olena Kossak','Андрій Во'].join('\n'),nums:[1,6,7],courts:3,rounds:[]};
 try{const s=JSON.parse(localStorage.getItem(K));if(s&&Array.isArray(s.rounds))S=s}catch(e){}
 if(!Array.isArray(S.nums))S.nums=Array.from({length:S.courts||3},(_,i)=>i+1);
 let sel=null; // вибраний гравець для ручної заміни: {c, i}
