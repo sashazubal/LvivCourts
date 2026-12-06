@@ -29,8 +29,12 @@ h2{font:700 24px/1.1 "Barlow Condensed",sans-serif;margin:0 0 10px}
 .court .lbl{font:700 18px "Barlow Condensed",sans-serif;margin:0 4px 6px;opacity:.9}
 .field{border:2px solid rgba(255,255,255,.85);display:grid;grid-template-rows:1fr 6px 1fr;min-height:180px;background:var(--court2)}
 .half{display:grid;grid-template-columns:1fr 1fr;border-inline:0}
-.half div{display:flex;align-items:center;justify-content:center;text-align:center;padding:8px;font-weight:600;font-size:17px;overflow-wrap:anywhere}
-.half div:first-child{border-right:2px solid rgba(255,255,255,.6)}
+.half button{display:flex;align-items:center;justify-content:center;text-align:center;padding:8px;font-weight:600;font-size:17px;overflow-wrap:anywhere;background:none;border:0;border-radius:0;color:#fff;min-height:64px;width:100%}
+.half button:first-child{border-right:2px solid rgba(255,255,255,.6)}
+.half button.sel{background:var(--acc);color:var(--accInk)}
+.chip.sel{background:var(--acc);color:var(--accInk)}
+.chip{cursor:pointer;min-height:36px;font-weight:500}
+input[type=text]{width:140px;font:16px Inter;min-height:44px;padding:0 10px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--ink)}
 .net{background:repeating-linear-gradient(90deg,#fff 0 4px,transparent 4px 8px);opacity:.9}
 .empty{border:2px dashed var(--line);border-radius:10px;padding:28px;text-align:center;color:var(--mute)}
 .rest{margin-top:14px;display:flex;flex-wrap:wrap;gap:8px;align-items:center}
@@ -71,7 +75,8 @@ details{margin-top:18px}summary{cursor:pointer;font-weight:600;min-height:44px;d
     <div class="box">
       <h2>Гравці</h2>
       <textarea id="names" placeholder="По одному імені в рядку"></textarea>
-      <div class="row"><label for="courtsN">Кортів:</label><input type="number" id="courtsN" min="1" max="12" value="3"><span class="hint" id="cnt"></span></div>
+      <div class="row"><label for="courtsN">Номери кортів:</label><input type="text" id="courtsN" inputmode="numeric" placeholder="1, 6"><span class="hint" id="cnt"></span></div>
+      <p class="hint">Заброньовані корти через кому. Змінилась бронь на наступну годину — просто оновіть номери перед розподілом.</p>
       <p class="hint">Можна змінювати список між раундами — статистика зберігається за іменем.</p>
     </div>
     <div class="box">
@@ -87,6 +92,9 @@ details{margin-top:18px}summary{cursor:pointer;font-weight:600;min-height:44px;d
 const K='courts-v1';
 let S={names:['Олександр Дідич','Юрій Кузьмин','Olia Dehtiarova','Anri Savinskiy','Наталія Заторська','Ann','markian.d','Ivan','Olena Kossak','Dr. Gro','Oleksandra Zubal','T@ .','Ulyana Hirna','Ігор','Олександр'].join('\n'),courts:3,rounds:[]};
 try{const s=JSON.parse(localStorage.getItem(K));if(s&&Array.isArray(s.rounds))S=s}catch(e){}
+if(!Array.isArray(S.nums))S.nums=Array.from({length:S.courts||3},(_,i)=>i+1);
+let sel=null; // вибраний гравець для ручної заміни: {c, i}
+const parseNums=t=>[...new Set(t.split(/[^0-9]+/).filter(Boolean).map(Number))];
 const save=()=>{try{localStorage.setItem(K,JSON.stringify(S))}catch(e){}};
 const $=id=>document.getElementById(id);
 const esc=t=>String(t).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -112,7 +120,8 @@ function history(){
   return{part,opp};
 }
 function allocate(){
-  const ps=players(),courts=Math.min(S.courts,Math.floor(ps.length/4));
+  const ps=players(),courts=Math.min(S.nums.length,Math.floor(ps.length/4));
+  if(!S.nums.length){showMsg('Вкажіть номери заброньованих кортів.');return}
   if(courts<1){showMsg('Потрібно щонайменше 4 гравці.');return}
   const slots=courts*4;
   const info=Object.fromEntries(ps.map(p=>[p,stat(p)]));
@@ -134,7 +143,7 @@ function allocate(){
     }
     if(sc<bestScore){bestScore=sc;best=cs;if(sc===0)break}
   }
-  S.rounds.push({courts:best,rest});save();render();
+  sel=null;S.rounds.push({courts:best,rest,nums:S.nums.slice(0,courts)});save();render();
   showMsg(mustOut.length?'Увага: забагато тих, хто відпочивав, — не всім вистачило місця.':'');
 }
 function showMsg(t){const m=$('msg');m.textContent=t;m.hidden=!t}
@@ -142,22 +151,35 @@ function showMsg(t){const m=$('msg');m.textContent=t;m.hidden=!t}
 function render(){
   const ps=players(),r=S.rounds[S.rounds.length-1];
   $('rnd').textContent=S.rounds.length?'Раунд '+S.rounds.length:'Ще не розподілено';
-  const free=Math.min(S.courts,Math.floor(ps.length/4))*4;
+  const free=Math.min(S.nums.length,Math.floor(ps.length/4))*4;
+  const num=(r,i)=>r.nums?r.nums[i]:i+1;
+  const pb=(c,i,name)=>`<button type="button" data-c="${c}" data-i="${i}" class="${sel&&sel.c==c&&sel.i==i?'sel':''}">${esc(name)}</button>`;
   $('cnt').textContent=ps.length+' гравців · грають '+free+' · відпочивають '+Math.max(0,ps.length-free);
   if(!r){$('board').innerHTML='<div class="empty">Введіть гравців і натисніть «Розподілити корти».</div>'}
   else{
     const restNext=r.rest;
-    $('board').innerHTML='<div class="courts">'+r.courts.map((c,i)=>`<div class="court"><div class="lbl">Корт ${i+1}</div><div class="field"><div class="half"><div>${esc(c[0])}</div><div>${esc(c[1])}</div></div><div class="net"></div><div class="half"><div>${esc(c[2])}</div><div>${esc(c[3])}</div></div></div></div>`).join('')+'</div>'+
-      (restNext.length?'<div class="rest"><strong>Відпочивають:</strong> '+restNext.map(p=>`<span class="chip must">${esc(p)}</span>`).join('')+'<span class="hint">· грають наступний раунд</span></div>':'');
+    $('board').innerHTML='<div class="courts">'+r.courts.map((c,i)=>`<div class="court"><div class="lbl">Корт ${num(r,i)}</div><div class="field"><div class="half">${pb(i,0,c[0])}${pb(i,1,c[1])}</div><div class="net"></div><div class="half">${pb(i,2,c[2])}${pb(i,3,c[3])}</div></div></div>`).join('')+'</div>'+
+      (restNext.length?'<div class="rest"><strong>Відпочивають:</strong> '+restNext.map((p,i)=>`<button type="button" data-c="r" data-i="${i}" class="chip must${sel&&sel.c=='r'&&sel.i==i?' sel':''}">${esc(p)}</button>`).join('')+'<span class="hint">· грають наступний раунд</span></div>':'')+
+      `<p class="hint">${sel?'Тепер торкніться гравця, з яким поміняти (або того ж — щоб скасувати).':'Ручна заміна: торкніться двох гравців — вони поміняються місцями (між кортами, парами чи з відпочиваючими).'}</p>`;
   }
   $('stats').innerHTML=ps.map(p=>{const s=stat(p);return`<tr><td>${esc(p)}</td><td class="n">${s.games}</td><td class="n">${s.rests}</td></tr>`}).join('')||'<tr><td colspan="3" class="hint">Список порожній</td></tr>';
-  $('hist').innerHTML=S.rounds.map((r,i)=>`<p><b>Раунд ${i+1}:</b> ${r.courts.map((c,j)=>`К${j+1}: ${esc(c[0])} + ${esc(c[1])} vs ${esc(c[2])} + ${esc(c[3])}`).join(' · ')}${r.rest.length?' · відпочивали: '+r.rest.map(esc).join(', '):''}</p>`).reverse().join('')||'<p>Поки порожньо</p>';
+  $('hist').innerHTML=S.rounds.map((r,i)=>`<p><b>Раунд ${i+1}:</b> ${r.courts.map((c,j)=>`К${num(r,j)}:${esc(c[0])} + ${esc(c[1])} vs ${esc(c[2])} + ${esc(c[3])}`).join(' · ')}${r.rest.length?' · відпочивали: '+r.rest.map(esc).join(', '):''}</p>`).reverse().join('')||'<p>Поки порожньо</p>';
   $('undo').disabled=!S.rounds.length;
 }
 
-$('names').value=S.names;$('courtsN').value=S.courts;
+$('names').value=S.names;$('courtsN').value=S.nums.join(', ');
 $('names').addEventListener('input',e=>{S.names=e.target.value;save();render()});
-$('courtsN').addEventListener('input',e=>{const v=parseInt(e.target.value,10);if(v>0){S.courts=v;save();render()}});
+$('courtsN').addEventListener('input',e=>{S.nums=parseNums(e.target.value);save();render()});
+$('board').addEventListener('click',e=>{
+  const b=e.target.closest('button[data-c]');if(!b)return;
+  const r=S.rounds[S.rounds.length-1];if(!r)return;
+  const c=b.dataset.c==='r'?'r':+b.dataset.c,i=+b.dataset.i;
+  if(!sel){sel={c,i};render();return}
+  if(sel.c===c&&sel.i===i){sel=null;render();return}
+  const arr=x=>x==='r'?r.rest:r.courts[x];
+  const A=arr(sel.c),B=arr(c),t=A[sel.i];A[sel.i]=B[i];B[i]=t;
+  sel=null;save();render();
+});
 $('go').addEventListener('click',allocate);
 $('undo').addEventListener('click',()=>{S.rounds.pop();save();render();showMsg('')});
 let armed=false;
