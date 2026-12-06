@@ -34,7 +34,7 @@ h2{font:700 24px/1.1 "Barlow Condensed",sans-serif;margin:0 0 10px}
 .half button.sel{background:var(--acc);color:var(--accInk)}
 .chip.sel{background:var(--acc);color:var(--accInk)}
 .chip{cursor:pointer;min-height:36px;font-weight:500}
-input[type=text]{width:140px;font:16px Inter;min-height:44px;padding:0 10px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--ink)}
+input[type=text]{width:170px;font:16px Inter;min-height:44px;padding:0 10px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--ink)}
 .net{background:repeating-linear-gradient(90deg,#fff 0 4px,transparent 4px 8px);opacity:.9}
 .empty{border:2px dashed var(--line);border-radius:10px;padding:28px;text-align:center;color:var(--mute)}
 .rest{margin-top:14px;display:flex;flex-wrap:wrap;gap:8px;align-items:center}
@@ -75,8 +75,8 @@ details{margin-top:18px}summary{cursor:pointer;font-weight:600;min-height:44px;d
     <div class="box">
       <h2>Гравці</h2>
       <textarea id="names" placeholder="По одному імені в рядку"></textarea>
-      <div class="row"><label for="courtsN">Номери кортів:</label><input type="text" id="courtsN" inputmode="numeric" placeholder="1, 6"><span class="hint" id="cnt"></span></div>
-      <p class="hint">Заброньовані корти через кому, в порядку пріоритету: якщо гравців замало на всі, останні в списку не задіються. Змінилась бронь на наступну годину — просто оновіть номери перед розподілом.</p>
+      <div class="row"><label for="courtsN">Номери кортів:</label><input type="text" id="courtsN" inputmode="text" autocomplete="off" placeholder="1, 6, 7"><span class="hint" id="cnt"></span></div>
+      <p class="hint">Заброньовані корти через кому або пробіл, в порядку пріоритету: якщо гравців замало на всі, останні в списку не задіються. Змінилась бронь на наступну годину — просто оновіть номери перед розподілом.</p>
       <p class="hint">Можна змінювати список між раундами — статистика зберігається за іменем.</p>
     </div>
     <div class="box">
@@ -90,8 +90,9 @@ details{margin-top:18px}summary{cursor:pointer;font-weight:600;min-height:44px;d
 <script>
 {
 const K='courts-v2';
-let S={names:['Катерина','Olya','Mykhaylo T.','Александр','Ulyana Hirna','Oleksandra Zubal','markian.d','Iryna Urbanska','Владислава','Olena Kossak','Андрій Во'].join('\n'),nums:[1,6,7],courts:3,rounds:[]};
+let S={names:['Катерина','Olya','Mykhaylo T.','Александр','Ulyana Hirna','Oleksandra Zubal','markian.d','Iryna Urbanska','Владислава','Olena Kossak','Андрій Во'].join('\n'),nums:[1,4,5,6,7],courts:3,rounds:[]};
 try{const s=JSON.parse(localStorage.getItem(K));if(s&&Array.isArray(s.rounds))S=s}catch(e){}
+if(!S.m3){S.nums=[1,4,5,6,7];S.m3=1;try{localStorage.setItem(K,JSON.stringify(S))}catch(e){}}
 if(!Array.isArray(S.nums))S.nums=Array.from({length:S.courts||3},(_,i)=>i+1);
 let sel=null; // вибраний гравець для ручної заміни: {c, i}
 const parseNums=t=>[...new Set(t.split(/[^0-9]+/).filter(Boolean).map(Number))];
