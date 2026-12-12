@@ -90,6 +90,7 @@ details{margin-top:18px}summary{cursor:pointer;font-weight:600;min-height:44px;d
 <script>
 {
 const K='courts-v2';
+const SINGLE=7; // номер одиночного корту
 const N12=['Катерина Челова','Olya Бадмінтон','Mykhaylo T.','Александр','Yulia Labish','DODA','Anri Savinskiy','Ann','Ulyana Hirna','Oleksandra Zubal','mariia','Nina','markian.d','Iryna Urbanska','Владислава','Dr. Gro','Ivan','Olena Kossak','T@ .','Olia Dehtiarova'];
 let S={names:N12.join('\n'),nums:[1,4,5,6,7],courts:3,rounds:[],m3:1,m4:1};
 try{const s=JSON.parse(localStorage.getItem(K));if(s&&Array.isArray(s.rounds))S=s}catch(e){}
@@ -135,6 +136,9 @@ function allocate(){
   const {part,opp}=history();
   const last=S.rounds[S.rounds.length-1];
   const lastCourt={};if(last)last.courts.forEach((c,i)=>c.forEach(p=>lastCourt[p]=i));
+  // одиночний корт: хто грав на ньому минулий раунд — не грає на ньому знову
+  const used=S.nums.slice(0,courts),lastNums=last?(last.nums||last.courts.map((_,i)=>i+1)):[];
+  const si=lastNums.indexOf(SINGLE),wasSingle=new Set(si>=0?last.courts[si]:[]);
   let best=null,bestScore=1e9;
   for(let t=0;t<400;t++){
     const a=shuffle(play),cs=[];let sc=0;
@@ -143,6 +147,7 @@ function allocate(){
       sc+=4*((part[key(c[0],c[1])]||0)+(part[key(c[2],c[3])]||0));
       for(const x of[c[0],c[1]])for(const y of[c[2],c[3]])sc+=opp[key(x,y)]||0;
       for(let m=0;m<4;m++)for(let n=m+1;n<4;n++)if(lastCourt[c[m]]!==undefined&&lastCourt[c[m]]===lastCourt[c[n]])sc+=2;
+      if(used[i]===SINGLE)sc+=1000*c.filter(x=>wasSingle.has(x)).length;
     }
     if(sc<bestScore){bestScore=sc;best=cs;if(sc===0)break}
   }
@@ -161,7 +166,7 @@ function render(){
   if(!r){$('board').innerHTML='<div class="empty">Введіть гравців і натисніть «Розподілити корти».</div>'}
   else{
     const restNext=r.rest;
-    $('board').innerHTML='<div class="courts">'+r.courts.map((c,i)=>`<div class="court"><div class="lbl">Корт ${num(r,i)}</div><div class="field"><div class="half">${pb(i,0,c[0])}${pb(i,1,c[1])}</div><div class="net"></div><div class="half">${pb(i,2,c[2])}${pb(i,3,c[3])}</div></div></div>`).join('')+'</div>'+
+    $('board').innerHTML='<div class="courts">'+r.courts.map((c,i)=>`<div class="court"><div class="lbl">Корт ${num(r,i)}${num(r,i)===SINGLE?' · одиночний':''}</div><div class="field"><div class="half">${pb(i,0,c[0])}${pb(i,1,c[1])}</div><div class="net"></div><div class="half">${pb(i,2,c[2])}${pb(i,3,c[3])}</div></div></div>`).join('')+'</div>'+
       (restNext.length?'<div class="rest"><strong>Відпочивають:</strong> '+restNext.map((p,i)=>`<button type="button" data-c="r" data-i="${i}" class="chip must${sel&&sel.c=='r'&&sel.i==i?' sel':''}">${esc(p)}</button>`).join('')+'<span class="hint">· грають наступний раунд</span></div>':'')+
       `<p class="hint">${sel?'Тепер торкніться гравця, з яким поміняти (або того ж — щоб скасувати).':'Ручна заміна: торкніться двох гравців — вони поміняються місцями (між кортами, парами чи з відпочиваючими).'}</p>`;
   }
