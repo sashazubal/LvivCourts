@@ -33,6 +33,7 @@ h2{font:700 24px/1.1 "Barlow Condensed",sans-serif;margin:0 0 10px}
 .half button:first-child{border-right:2px solid rgba(255,255,255,.6)}
 .half button.sel{background:var(--acc);color:var(--accInk)}
 .chip.sel{background:var(--acc);color:var(--accInk)}
+.pick{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:6px}.pick button{padding:0;position:relative;font-size:18px}.pick button.on{background:var(--court);color:#fff;border-color:transparent}.pick small{position:absolute;top:2px;right:5px;font-size:11px;opacity:.85}
 .chip{cursor:pointer;min-height:36px;font-weight:500}
 input[type=text]{width:170px;font:16px Inter;min-height:44px;padding:0 10px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--ink)}
 .net{background:repeating-linear-gradient(90deg,#fff 0 4px,transparent 4px 8px);opacity:.9}
@@ -75,8 +76,8 @@ details{margin-top:18px}summary{cursor:pointer;font-weight:600;min-height:44px;d
     <div class="box">
       <h2>Гравці</h2>
       <textarea id="names" placeholder="По одному імені в рядку"></textarea>
-      <div class="row"><label for="courtsN">Номери кортів:</label><input type="text" id="courtsN" inputmode="text" autocomplete="off" placeholder="1, 6, 7"><span class="hint" id="cnt"></span></div>
-      <p class="hint">Заброньовані корти через кому або пробіл, в порядку пріоритету: якщо гравців замало на всі, останні в списку не задіються. Змінилась бронь на наступну годину — просто оновіть номери перед розподілом.</p>
+      <p style="margin:12px 0 6px;font-weight:600">Заброньовані корти</p><div class="pick" id="pick"></div><div class="row"><span class="hint" id="cnt"></span></div>
+      <p class="hint">Торкніться номерів кортів. Маленька цифра — пріоритет: якщо гравців замало на всі корти, останні не задіються. Змінилась бронь — оновіть перед наступним розподілом.</p>
       <p class="hint">Можна змінювати список між раундами — статистика зберігається за іменем.</p>
     </div>
     <div class="box">
@@ -158,6 +159,7 @@ function showMsg(t){const m=$('msg');m.textContent=t;m.hidden=!t}
 
 function render(){
   const ps=players(),r=S.rounds[S.rounds.length-1];
+  $('pick').innerHTML=Array.from({length:12},(_,i)=>i+1).map(n=>{const k=S.nums.indexOf(n);return`<button type="button" data-n="${n}" class="${k>=0?'on':''}" aria-pressed="${k>=0}">${n}${k>=0?`<small>${k+1}</small>`:''}</button>`}).join('');
   $('rnd').textContent=S.rounds.length?'Раунд '+S.rounds.length:'Ще не розподілено';
   const free=Math.min(S.nums.length,Math.floor(ps.length/4))*4;
   const num=(r,i)=>r.nums?r.nums[i]:i+1;
@@ -175,9 +177,9 @@ function render(){
   $('undo').disabled=!S.rounds.length;
 }
 
-$('names').value=S.names;$('courtsN').value=S.nums.join(', ');
+$('names').value=S.names;
 $('names').addEventListener('input',e=>{S.names=e.target.value;save();render()});
-$('courtsN').addEventListener('input',e=>{S.nums=parseNums(e.target.value);save();render()});
+$('pick').addEventListener('click',e=>{const b=e.target.closest('button[data-n]');if(!b)return;const n=+b.dataset.n,k=S.nums.indexOf(n);if(k>=0)S.nums.splice(k,1);else S.nums.push(n);save();render()});
 $('board').addEventListener('click',e=>{
   const b=e.target.closest('button[data-c]');if(!b)return;
   const r=S.rounds[S.rounds.length-1];if(!r)return;
